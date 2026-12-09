@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Table Menu</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-zinc-950 text-white min-h-screen pb-28 font-sans">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-zinc-900/95 backdrop-blur border-b border-zinc-800 px-4 py-3 flex items-center justify-between">
+    <div>
+      <h1 id="restName" class="text-lg font-bold tracking-wide text-amber-400"></h1>
+      <p class="text-xs text-zinc-400">Instant Tap & Order Menu</p>
+    </div>
+    <span id="tableBadge" class="bg-amber-500 text-black font-extrabold text-xs px-3 py-1.5 rounded-full">
+      TABLE 1
+    </span>
+  </header>
+
+  <!-- Quick Table Actions -->
+  <section class="px-4 pt-4">
+    <p class="text-xs uppercase tracking-wider text-zinc-400 mb-2 font-semibold">1-Tap Table Service</p>
+    <div class="grid grid-cols-4 gap-2 text-center text-xs">
+      <button onclick="sendQuickRequest('Call Waiter')" class="bg-zinc-900 border border-zinc-800 active:scale-95 transition p-2.5 rounded-xl flex flex-col items-center gap-1">
+        <span class="text-lg">🙋‍♂️</span>
+        <span class="font-medium text-zinc-200">Waiter</span>
+      </button>
+      <button onclick="sendQuickRequest('Need Drinking Water')" class="bg-zinc-900 border border-zinc-800 active:scale-95 transition p-2.5 rounded-xl flex flex-col items-center gap-1">
+        <span class="text-lg">💧</span>
+        <span class="font-medium text-zinc-200">Water</span>
+      </button>
+      <button onclick="sendQuickRequest('Clean Table')" class="bg-zinc-900 border border-zinc-800 active:scale-95 transition p-2.5 rounded-xl flex flex-col items-center gap-1">
+        <span class="text-lg">✨</span>
+        <span class="font-medium text-zinc-200">Clean</span>
+      </button>
+      <button onclick="sendQuickRequest('Bring Final Bill')" class="bg-zinc-900 border border-zinc-800 active:scale-95 transition p-2.5 rounded-xl flex flex-col items-center gap-1">
+        <span class="text-lg">🧾</span>
+        <span class="font-medium text-zinc-200">Bill</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Search & Veg Filter -->
+  <section class="px-4 pt-4 flex gap-2">
+    <input id="searchInput" oninput="renderMenu()" type="text" placeholder="Search dishes..." class="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-400" />
+    <button id="vegToggle" onclick="toggleVeg()" class="px-3 py-2 rounded-xl border border-zinc-800 bg-zinc-900 text-xs font-semibold whitespace-nowrap text-zinc-300">
+      🟢 Veg Only
+    </button>
+  </section>
+
+  <!-- Categories -->
+  <div id="categoryBar" class="px-4 pt-3 flex gap-2 overflow-x-auto no-scrollbar"></div>
+
+  <!-- Menu List -->
+  <main id="menuContainer" class="px-4 pt-4 space-y-3"></main>
+
+  <!-- Bottom Cart Bar -->
+  <div id="cartBar" class="hidden fixed bottom-3 left-3 right-3 z-40 bg-amber-500 text-black rounded-2xl px-4 py-3 shadow-xl flex items-center justify-between">
+    <div>
+      <p id="cartSummary" class="text-xs font-bold uppercase"></p>
+      <p id="cartTotal" class="text-lg font-extrabold"></p>
+    </div>
+    <button onclick="openCheckout()" class="bg-black text-white text-sm font-bold px-4 py-2 rounded-xl active:scale-95 transition">
+      View Order →
+    </button>
+  </div>
+
+  <!-- Checkout Modal -->
+  <div id="checkoutModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end justify-center">
+    <div class="bg-zinc-900 w-full max-w-md rounded-t-3xl border-t border-zinc-800 p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold">Confirm Table Order</h2>
+        <button onclick="closeCheckout()" class="text-zinc-400 text-sm px-2 py-1">✕ Close</button>
+      </div>
+
+      <div id="modalItems" class="space-y-2 border-y border-zinc-800 py-3 text-sm"></div>
+
+      <input id="cookingNote" type="text" placeholder="Cooking instructions (e.g. Less spicy, no ice)..." class="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2.5 text-sm text-white placeholder-zinc-500" />
+
+      <!-- Optional Direct UPI -->
+      <div class="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs text-zinc-400">Pay Now via UPI (Optional)</span>
+          <button onclick="payWithUPI()" class="bg-emerald-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
+            Pay via UPI App
+          </button>
+        </div>
+        <input id="utrInput" type="text" placeholder="Enter 12-digit UPI UTR (if paid online)" class="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-500" />
+      </div>
+
+      <button onclick="submitOrder()" class="w-full bg-amber-500 text-black font-extrabold py-3.5 rounded-xl text-sm active:scale-95 transition">
+        Send Order to Kitchen
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // YAHAN APNE CLIENT KI DETAILS CHANGE KAREIN
+    // ==========================================
+    const CONFIG = {
+      restaurantName: "THE ROYAL CAFE",
+      whatsappNumber: "919876543210", // 91 ke saath client ka WhatsApp number
+      upiId: "merchant@okaxis",       // Client ki UPI ID
+      menu: [
+        { id: 1, name: "Paneer Tikka", price: 220, category: "Starters", veg: true, desc: "Chargrilled cottage cheese with mint dip" },
+        { id: 2, name: "Crispy Corn", price: 160, category: "Starters", veg: true, desc: "Crunchy sweet corn tossed in herbs & spices" },
+        { id: 3, name: "Chicken Malai Tikka", price: 280, category: "Starters", veg: false, desc: "Creamy marinated tandoori chicken" },
+        { id: 4, name: "Dal Makhani Combo", price: 260, category: "Main Course", veg: true, desc: "Creamy black lentils + 2 Butter Naan" },
+        { id: 5, name: "Cold Coffee", price: 140, category: "Beverages", veg: true, desc: "Thick espresso blend with vanilla ice cream" },
+        { id: 6, name: "Fresh Lime Soda", price: 90, category: "Beverages", veg: true, desc: "Chilled sweet & salted refresher" }
+      ]
+    };
+
+    const params = new URLSearchParams(window.location.search);
+    const tableNumber = params.get("table") || "1";
+    let selectedCategory = "All";
+    let vegOnly = false;
+    let cart = {};
+
+    document.getElementById("restName").innerText = CONFIG.restaurantName;
+    document.getElementById("tableBadge").innerText = "TABLE " + tableNumber;
+
+    function toggleVeg() {
+      vegOnly = !vegOnly;
+      const btn = document.getElementById("vegToggle");
+      btn.className = vegOnly
+        ? "px-3 py-2 rounded-xl border border-emerald-500 bg-emerald-500/20 text-xs font-bold whitespace-nowrap text-emerald-300"
+        : "px-3 py-2 rounded-xl border border-zinc-800 bg-zinc-900 text-xs font-semibold whitespace-nowrap text-zinc-300";
+      renderMenu();
+    }
+
+    function renderCategories() {
+      const cats = ["All", ...new Set(CONFIG.menu.map(i => i.category))];
+      document.getElementById("categoryBar").innerHTML = cats.map(cat => `
+        <button onclick="selectCategory('${cat}')" class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap ${
+          selectedCategory === cat ? "bg-amber-500 text-black" : "bg-zinc-900 text-zinc-300 border border-zinc-800"
+        }">${cat}</button>
+      `).join("");
+    }
+
+    function selectCategory(cat) {
+      selectedCategory = cat;
+      renderCategories();
+      renderMenu();
+    }
+
+    function renderMenu() {
+      const q = document.getElementById("searchInput").value.toLowerCase();
+      const filtered = CONFIG.menu.filter(item => {
+        const matchCat = selectedCategory === "All" || item.category === selectedCategory;
+        const matchVeg = !vegOnly || item.veg;
+        const matchSearch = item.name.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q);
+        return matchCat && matchVeg && matchSearch;
+      });
+
+      document.getElementById("menuContainer").innerHTML = filtered.map(item => {
+        const qty = cart[item.id] || 0;
+        return `
+          <div class="bg-zinc-900 border border-zinc-800/80 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="text-xs">${item.veg ? "🟢" : "🔴"}</span>
+                <h3 class="font-bold text-sm text-white">${item.name}</h3>
+              </div>
+              <p class="text-xs text-zinc-400 leading-snug">${item.desc}</p>
+              <p class="text-sm font-extrabold text-amber-400 pt-1">₹${item.price}</p>
+            </div>
+            <div>
+              ${qty === 0
+                ? `<button onclick="changeQty(${item.id}, 1)" class="bg-zinc-800 hover:bg-amber-500 hover:text-black text-amber-400 border border-amber-500/40 font-bold text-xs px-4 py-2 rounded-xl">+ ADD</button>`
+                : `<div class="flex items-center gap-2 bg-amber-500 text-black font-extrabold rounded-xl px-2 py-1 text-sm">
+                    <button onclick="changeQty(${item.id}, -1)" class="px-1.5">−</button>
+                    <span>${qty}</span>
+                    <button onclick="changeQty(${item.id}, 1)" class="px-1.5">+</button>
+                  </div>`
+              }
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function changeQty(id, delta) {
+      cart[id] = (cart[id] || 0) + delta;
+      if (cart[id] <= 0) delete cart[id];
+      renderMenu();
+      updateCartBar();
+    }
+
+    function getCartTotals() {
+      let count = 0, total = 0;
+      for (const [id, qty] of Object.entries(cart)) {
+        const item = CONFIG.menu.find(m => m.id == id);
+        if (item) {
+          count += qty;
+          total += item.price * qty;
+        }
+      }
+      return { count, total };
+    }
+
+    function updateCartBar() {
+      const { count, total } = getCartTotals();
+      const bar = document.getElementById("cartBar");
+      if (count === 0) {
+        bar.classList.add("hidden");
+      } else {
+        bar.classList.remove("hidden");
+        document.getElementById("cartSummary").innerText = `${count} Item(s) • Table ${tableNumber}`;
+        document.getElementById("cartTotal").innerText = `₹${total}`;
+      }
+    }
+
+    function sendQuickRequest(requestText) {
+      const msg = `🔔 *TABLE ${tableNumber} SERVICE ALERT*\nCafe: ${CONFIG.restaurantName}\nRequest: *${requestText}*\nPlease attend immediately.`;
+      window.open(`https://wa.me/${CONFIG.whatsappNumber}?text=${encodeURIComponent(msg)}`, "_blank");
+    }
+
+    function openCheckout() {
+      const { total } = getCartTotals();
+      const lines = Object.entries(cart).map(([id, qty]) => {
+        const item = CONFIG.menu.find(m => m.id == id);
+        return `<div class="flex justify-between"><span>${qty} × ${item.name}</span><span class="font-bold">₹${item.price * qty}</span></div>`;
+      }).join("");
+      document.getElementById("modalItems").innerHTML = lines + `<div class="flex justify-between pt-2 border-t border-zinc-800 text-base font-extrabold text-amber-400"><span>Total Bill</span><span>₹${total}</span></div>`;
+      document.getElementById("checkoutModal").classList.remove("hidden");
+    }
+
+    function closeCheckout() {
+      document.getElementById("checkoutModal").classList.add("hidden");
+    }
+
+    function payWithUPI() {
+      const { total } = getCartTotals();
+      const upiUrl = `upi://pay?pa=${encodeURIComponent(CONFIG.upiId)}&pn=${encodeURIComponent(CONFIG.restaurantName)}&am=${total}&cu=INR`;
+      window.location.href = upiUrl;
+    }
+
+    function submitOrder() {
+      const { total } = getCartTotals();
+      const note = document.getElementById("cookingNote").value.trim();
+      const utr = document.getElementById("utrInput").value.trim();
+      const itemLines = Object.entries(cart).map(([id, qty]) => {
+        const item = CONFIG.menu.find(m => m.id == id);
+        return `• ${qty}x ${item.name} = ₹${item.price * qty}`;
+      }).join("\n");
+
+      const msg = `🍽️ *NEW DINE-IN ORDER (TABLE ${tableNumber})*\n*${CONFIG.restaurantName}*\n\n${itemLines}\n\n*Total: ₹${total}*\nPayment: ${utr ? `UPI Paid (UTR: ${utr})` : "Pay at Counter"}${note ? `\nNote: ${note}` : ""}`;
+      window.open(`https://wa.me/${CONFIG.whatsappNumber}?text=${encodeURIComponent(msg)}`, "_blank");
+    }
+
+    renderCategories();
+    renderMenu();
+  </script>
+</body>
+</html>
